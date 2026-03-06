@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Loading</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --green: #00ff41;
+      --dim-green: #00b32c;
+      --dark-green: #003b00;
+      --glow: 0 0 8px #00ff41, 0 0 20px #00ff4188;
+      --bg: #0a0a0a;
+    }
+
+    body {
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow: hidden;
+      font-family: 'Share Tech Mono', monospace;
+      color: var(--green);
+    }
+
+    /* ── rain canvas ── */
+    #rain {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      opacity: 0.18;
+    }
+
+    /* ── center card ── */
+    .card {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+    }
+
+    /* ── title ── */
+    .title {
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 900;
+      font-size: clamp(2rem, 6vw, 3.4rem);
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: var(--green);
+      text-shadow: var(--glow);
+      animation: flicker 4s infinite;
+    }
+
+    @keyframes flicker {
+      0%,95%,100% { opacity: 1; }
+      96% { opacity: 0.4; }
+      97% { opacity: 1; }
+      98% { opacity: 0.2; }
+      99% { opacity: 1; }
+    }
+
+    /* ── hex ring ── */
+    .ring-wrap {
+      position: relative;
+      width: 180px;
+      height: 180px;
+    }
+
+    .ring-svg {
+      width: 100%;
+      height: 100%;
+      animation: spin 3s linear infinite;
+      filter: drop-shadow(0 0 6px #00ff41);
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .ring-inner {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .percent {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--green);
+      text-shadow: var(--glow);
+    }
+
+    /* ── progress bar ── */
+    .bar-track {
+      width: clamp(260px, 50vw, 420px);
+      height: 6px;
+      background: var(--dark-green);
+      border: 1px solid var(--dim-green);
+      border-radius: 2px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--dim-green), var(--green));
+      box-shadow: 0 0 10px var(--green);
+      border-radius: 2px;
+      transition: width 0.12s ease;
+    }
+
+    .bar-scan {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent 40%, #00ff4155 50%, transparent 60%);
+      animation: scan 1.8s linear infinite;
+    }
+
+    @keyframes scan { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+    /* ── status text ── */
+    .status {
+      font-size: 0.78rem;
+      letter-spacing: 0.15em;
+      color: var(--dim-green);
+      min-height: 1.2em;
+      text-align: center;
+    }
+
+    /* ── log lines ── */
+    .log {
+      width: clamp(260px, 50vw, 420px);
+      height: 90px;
+      overflow: hidden;
+      border-left: 2px solid var(--dark-green);
+      padding-left: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      gap: 4px;
+    }
+
+    .log-line {
+      font-size: 0.7rem;
+      color: var(--dim-green);
+      opacity: 0;
+      transform: translateY(4px);
+      animation: logIn 0.4s forwards;
+    }
+
+    .log-line .prompt { color: var(--green); }
+
+    @keyframes logIn {
+      to { opacity: 1; transform: none; }
+    }
+
+    /* ── scanline overlay ── */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,0.08) 2px,
+        rgba(0,0,0,0.08) 4px
+      );
+      z-index: 999;
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="rain"></canvas>
+
+<div class="card">
+  <div class="title">// VITTHAL's // <br>// terminal //</div>
+
+  <div class="ring-wrap">
+    <svg class="ring-svg" viewBox="0 0 180 180">
+      <!-- outer dashes -->
+      <circle cx="90" cy="90" r="82" fill="none" stroke="#003b00" stroke-width="2"/>
+      <circle id="arc" cx="90" cy="90" r="82" fill="none"
+              stroke="#00ff41" stroke-width="3"
+              stroke-dasharray="515" stroke-dashoffset="515"
+              stroke-linecap="round"
+              transform="rotate(-90 90 90)"/>
+      <!-- hex tick marks -->
+      <g id="ticks" stroke="#00b32c" stroke-width="1.5"/>
+    </svg>
+    <div class="ring-inner">
+      <span class="percent" id="pct">0%</span>
+    </div>
+  </div>
+
+  <div class="bar-track">
+    <div class="bar-fill" id="bar"></div>
+    <div class="bar-scan"></div>
+  </div>
+
+  <div class="status" id="status">INITIALIZING NEURAL LINK…</div>
+
+  <div class="log" id="log"></div>
+</div>
+
+<script>
+  /* ── Matrix rain ── */
+  (function() {
+    const canvas = document.getElementById('rain');
+    const ctx = canvas.getContext('2d');
+    const CHARS = 'アイウエオカキクケコサシスセソタチツテトナニヌネノ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    let cols, drops;
+
+    function resize() {
+      canvas.width  = window.innerWidth;
+      canvas.height = window.innerHeight;
+      cols  = Math.floor(canvas.width / 18);
+      drops = Array.from({length: cols}, () => Math.random() * -50);
+    }
+
+    function draw() {
+      ctx.fillStyle = 'rgba(10,10,10,0.1)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.font = '15px "Share Tech Mono", monospace';
+      drops.forEach((y, i) => {
+        const ch = CHARS[Math.floor(Math.random() * CHARS.length)];
+        const bright = Math.random() > 0.92;
+        ctx.fillStyle = bright ? '#ccffcc' : '#00ff41';
+        ctx.fillText(ch, i * 18, y * 18);
+        if (y * 18 > canvas.height && Math.random() > 0.975) drops[i] = 0;
+        drops[i] += 0.5;
+      });
+    }
+
+    resize();
+    window.addEventListener('resize', resize);
+    setInterval(draw, 50);
+  })();
+
+  /* ── Tick marks on SVG ring ── */
+  (function() {
+    const g = document.getElementById('ticks');
+    for (let i = 0; i < 36; i++) {
+      const angle = (i / 36) * 360;
+      const rad = (angle - 90) * Math.PI / 180;
+      const r1 = 75, r2 = 69;
+      const x1 = 90 + r1 * Math.cos(rad), y1 = 90 + r1 * Math.sin(rad);
+      const x2 = 90 + r2 * Math.cos(rad), y2 = 90 + r2 * Math.sin(rad);
+      const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+      line.setAttribute('x1', x1); line.setAttribute('y1', y1);
+      line.setAttribute('x2', x2); line.setAttribute('y2', y2);
+      g.appendChild(line);
+    }
+  })();
+
+  /* ── Progress logic ── */
+  const STEPS = [
+    { pct: 8,  msg: 'BYPASSING FIREWALL…',        log: '> SYN packet injected 192.168.0.1' },
+    { pct: 18, msg: 'DECODING ENCRYPTION LAYER…',  log: '> RSA-4096 key fragment acquired' },
+    { pct: 31, msg: 'LOADING KERNEL MODULES…',     log: '> module: neo_core.ko  [OK]' },
+    { pct: 44, msg: 'TRACING SIGNAL PATH…',        log: '> hop 3/7 — 10.0.0.254 latency 2ms' },
+    { pct: 57, msg: 'ESTABLISHING UPLINK…',        log: '> handshake confirmed — TLS 1.3' },
+    { pct: 68, msg: 'CONSTRUCTING VIRTUAL MESH…',  log: '> nodes: 2048 / threads: 16384' },
+    { pct: 79, msg: 'INJECTING AGENT CODE…',       log: '> agent compiled — 0 warnings' },
+    { pct: 88, msg: 'SYNCHRONIZING CLOCKS…',       log: '> delta: +0.000003s — acceptable' },
+    { pct: 95, msg: 'FINAL AUTHENTICATION…',       log: '> root access granted ■■■■■■■■' },
+    { pct:100, msg: 'SYSTEM READY. WELCOME, USER', log: '> connection stable // entering Terminal' },
+  ];
+
+  const arc    = document.getElementById('arc');
+  const bar    = document.getElementById('bar');
+  const pctEl  = document.getElementById('pct');
+  const status = document.getElementById('status');
+  const logEl  = document.getElementById('log');
+
+  const CIRC = 2 * Math.PI * 82; // ≈ 515
+
+  let stepIdx = 0;
+
+  function addLog(text) {
+    const line = document.createElement('div');
+    line.className = 'log-line';
+    line.innerHTML = `<span class="prompt">&gt;</span> ${text.replace('> ','')}`
+    logEl.appendChild(line);
+    if (logEl.children.length > 5) logEl.removeChild(logEl.firstChild);
+  }
+
+  function advance() {
+    if (stepIdx >= STEPS.length) {
+      setTimeout(() => {
+        window.location.href = "./index.html";
+      }, 500);
+      return;
+    }
+    
+    const s = STEPS[stepIdx++];
+    const p = s.pct / 100;
+    arc.setAttribute('stroke-dashoffset', CIRC * (1 - p));
+    bar.style.width = s.pct + '%';
+    pctEl.textContent = s.pct + '%';
+    status.textContent = s.msg;
+    addLog(s.log);
+
+    const delay = stepIdx === STEPS.length ? 0 : 600 + Math.random() * 700;
+    setTimeout(advance, delay);
+}
+  advance();
+</script>
+</body>
+</html>

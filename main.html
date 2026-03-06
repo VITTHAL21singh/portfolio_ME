@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Vitthal — Terminal</title>
+<style>
+:root{
+  --bg:#0a0a0a;
+  --panel:#020204;
+  --fg:#00ff41;
+  --muted:#00b32c;
+  --glow1: rgba(0,255,65,0.18);
+  --glow2: rgba(0,255,65,0.06);
+}
+
+html,body{
+  height:100%;
+  margin:0;
+  background:var(--bg);
+  color:var(--fg);
+  font-family:ui-monospace,monospace;
+  position:relative;
+  overflow:hidden;
+}
+
+/* Canvas must be on top of the page background but behind content */
+canvas#cyber-bg {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;              /* <- ensure visible above page background */
+  pointer-events: none;
+  display: block;
+  background: radial-gradient(ellipse at center, #010101 0%, #000 100%);
+}
+
+/* Terminal wrapper sits above the canvas */
+.wrap {
+  max-width:920px;
+  height:100vh;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  margin:0 auto;
+  padding:20px;
+  position: relative;
+  z-index: 2;              /* <- keep terminal above canvas */
+}
+
+h1{font-size:28px;margin:0 0 16px 0; letter-spacing:1px}
+#hero-title{font-size:28px;letter-spacing:1px;text-shadow:0 0 8px rgba(0,255,65,0.12);}
+
+.terminal{
+  font-size: 20px;
+  position:relative;
+  background: linear-gradient(180deg, rgba(3,3,3,0.9) 0%, rgba(6,6,6,0.95) 100%);
+  border-radius:10px;
+  padding:14px;
+  min-width: 250px;
+  min-height:48px;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  overflow:hidden;
+  box-shadow:
+    0 6px 30px rgba(0, 255, 65, 0.8),
+    0 0 40px var(--glow2) inset;
+  border:1px solid rgba(0,255,128,0.03);
+  animation: powerOn 900ms ease-out both;
+}
+
+.terminal::before{
+  content:'';
+  position:absolute;
+  inset:-30px;
+  background: radial-gradient(ellipse at center, rgba(0,255,65,0.05), transparent 25%);
+  filter: blur(18px);
+  pointer-events:none;
+}
+
+.terminal::after{
+  content:'';
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background-image:
+    repeating-linear-gradient(180deg, rgba(0,0,0,0) 0px, rgba(0,0,0,0.03) 1px),
+    radial-gradient(ellipse at center, rgba(0,0,0,0) 0%, rgba(0,0,0,0.45) 75%);
+  mix-blend-mode: multiply;
+  opacity:0.55;
+}
+
+#terminal-output{
+  flex:1; overflow:auto; white-space:pre-wrap; line-height:1.4; padding:8px;
+  font-size:14px;
+  text-shadow:0 0 6px rgba(0,255,65,0.12);
+}
+
+.input-row{display:flex;align-items:center;border-top:1px solid rgba(0,255,128,0.04);padding-top:10px}
+.prompt{min-width:200px;color:var(--muted);user-select:none; font-size:14px; padding-right:8px}
+.cmd-input{flex:1;background:transparent;border:0;outline:none;color:var(--fg);font-family:inherit;font-size:14px}
+button.btn{background:linear-gradient(180deg,#0f0f10,#0b0b0d);color:var(--fg);padding:8px 12px;border-radius:6px;border:1px solid rgba(255,255,255,0.03);cursor:pointer}
+.muted{color:var(--muted);}
+
+/* Links with glow */
+a {
+  color: var(--fg);
+  text-decoration: none;
+  border-bottom: 1px dotted rgba(0,255,65,0.4);
+  transition: all 0.2s ease-in-out;
+}
+a:hover {
+  color: #00ff41;
+  text-shadow: 0 0 6px rgba(0,255,65,0.8);
+  border-bottom: 1px solid rgba(0,255,65,0.8);
+}
+
+/* CRT flicker */
+@keyframes powerOn {
+  0% { transform: scaleY(0.8); opacity:0; filter:brightness(0.1) saturate(0.6) }
+  40% { transform: scaleY(1.03); opacity:1; filter:brightness(1.4) saturate(1.2) }
+  100% { transform: scaleY(1); opacity:1; filter:brightness(1) saturate(1); }
+}
+
+/* Floating system panel */
+#sys-panel {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  color: rgba(0,255,65,0.5);
+  font-size: 12px;
+  font-family: monospace;
+  pointer-events: none;
+  text-align: right;
+  z-index:2;
+}
+#sys-panel .panel-content {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+</style>
+</head>
+<body>
+<canvas id="cyber-bg"></canvas>
+
+<div class="wrap">
+  <h1 id="hero-title"></h1>
+
+  <div class="terminal" id="terminal">
+    Welcome to the Terminal.<br>
+      "Security is not a product, but a process."<br>
+    Available commands:<br>
+    - skill - about - projects - contact - clear - exit
+    <div id="terminal-output" aria-live="polite"></div>
+
+    <div class="input-row" id="terminal-div" tabindex="0" role="application" aria-label="Simulated terminal">
+      <div class="prompt" id="prompt-span">vitthal@cybernet:~$</div>
+      <input id="cmd" class="cmd-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Terminal input">
+      <button id="runBtn" class="btn">Enter</button>
+    </div>
+    <div class="muted">Tip: click inside to focus. Use ↑ ↓ for history.</div>
+  </div>
+</div>
+
+<!-- Floating system panel -->
+<div id="sys-panel">
+  <div class="panel-content">
+    <span>cybernet@terminal</span>
+    <span>Status: Online</span>
+    <span id="clock"></span>
+  </div>
+</div>
+
+<script>
+// Typewriter
+const heroTitle = document.getElementById('hero-title');
+const text = "VITTHAL SINGH";
+let i = 0;
+(function typeWriter(){
+  if(i < text.length){ heroTitle.textContent += text.charAt(i++); setTimeout(typeWriter, 120); }
+})();
+
+// Terminal logic
+const PROMPT = 'vitthal@cybernet:~$';
+const promptSpan = document.getElementById('prompt-span');
+const cmdInput = document.getElementById('cmd');
+const output = document.getElementById('terminal-output');
+const runBtn = document.getElementById('runBtn');
+const termDiv = document.getElementById('terminal-div');
+promptSpan.textContent = PROMPT;
+
+function appendOutput(text){
+  output.innerHTML += text + '<br>';
+  output.scrollTop = output.scrollHeight;
+}
+appendOutput('Type "help" to see available commands.\n');
+
+const commands = {
+  help: `Available commands:
+- skill: List programming skills
+- about: Show bio
+- projects: List projects
+- contact: Show contact info
+- clear: Clear terminal
+- exit: Close terminal`,
+  skill: `Skills:
+- Programming Languages: Java, Python, C
+- Web Development: HTML, CSS, JavaScript
+- Databases: MySQL`,
+  about: `About Vitthal Singh:
+Aspiring cybersecurity enthusiast. Proficient in coding secure systems and ethical hacking.`,
+  projects: `PROJECTS:
+[COMPLETE] NEXUS AI
+  URL: <a href="https://github.com/VITTHAL21singh/NEXUS-AI" target="_blank">https://github.com/VITTHAL21singh/NEXUS-AI</a>
+  DESCRIPTION: A artificial assistent the helps in fields of cyber and  programming.
+
+[COMPLETE] Vallam AI
+  URL: <a href="https://github.com/VITTHAL21singh/Vallam-AI" target="_blank">https://github.com/VITTHAL21singh/Vallam-AI</a>
+  DESCRIPTION: A artificial assistent the helps in accessing the winning probablity of the a team in Vallam Kali \n  a sport in onam fastival
+
+
+[IN-PROGRESS] code : varno
+  URL: <a href="https://github.com/VITTHAL21singh/low-power-ai-assistent" target="_blank">https://github.com/VITTHAL21singh/low-power-ai-assistent</a>
+  DESCRIPTION: A low powered ai assistent the runs locally`,
+  contact: `Contact:
+- Email: <a href="mailto:vitthalsingh74530@gmail.com">vitthalsingh74530@gmail.com</a>
+- GitHub: <a href="https://github.com/VITTHAL21singh" target="_blank">https://github.com/VITTHAL21singh</a>
+- LinkedIn: <a href="https://www.linkedin.com/in/vitthal-singh-a62a56385/" target="_blank">https://www.linkedin.com/in/vitthal-singh-a62a56385/</a>`,
+  clear: '',
+  exit: 'Terminal exited. Refresh to reconnect.'
+};
+
+let history = [];
+let hIndex = -1;
+
+function processCommand(raw){
+  const cmd = raw.trim().toLowerCase();
+  appendOutput(`${PROMPT} ${raw}`);
+  if(!cmd) return;
+  history.push(cmd);
+  hIndex = history.length;
+  if(commands[cmd] !== undefined){
+    if(cmd === 'clear'){ output.innerHTML = ''; return; }
+    appendOutput(commands[cmd]);
+    if(cmd === 'exit'){ cmdInput.disabled = true; cmdInput.blur(); }
+  } else {
+    appendOutput(`Command '${cmd}' not found. Type 'help' for commands.`);
+  }
+}
+
+cmdInput.addEventListener('keydown', (e)=>{
+  if(e.key === 'Enter'){
+    e.preventDefault();
+    processCommand(cmdInput.value);
+    cmdInput.value = '';
+  } else if(e.key === 'ArrowUp'){
+    e.preventDefault();
+    if(history.length === 0) return;
+    if(hIndex > 0) hIndex--;
+    cmdInput.value = history[hIndex] || '';
+  } else if(e.key === 'ArrowDown'){
+    e.preventDefault();
+    if(history.length === 0) return;
+    if(hIndex < history.length - 1) hIndex++;
+    else { hIndex = history.length; cmdInput.value = ''; return; }
+    cmdInput.value = history[hIndex] || '';
+  }
+});
+
+runBtn.addEventListener('click', ()=>{
+  processCommand(cmdInput.value);
+  cmdInput.value = '';
+  cmdInput.focus();
+});
+
+termDiv.addEventListener('click', ()=> cmdInput.focus());
+setTimeout(()=> cmdInput.focus(), 300);
+
+// Update clock
+setInterval(()=>{
+  document.getElementById('clock').textContent = new Date().toLocaleTimeString();
+},1000);
+
+// 3D Cybernetic Background Animation (fixed and visible)
+const canvas = document.getElementById('cyber-bg');
+const ctx = canvas.getContext('2d');
+let w = 0, h = 0;
+let particles = [];
+
+function resizeCanvas(){
+  w = canvas.width = window.innerWidth;
+  h = canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+class Particle {
+  constructor(){
+    this.x = Math.random()*w;
+    this.y = Math.random()*h;
+    this.vx = (Math.random()-0.5)*0.35;
+    this.vy = (Math.random()-0.5)*0.35;
+    this.r = Math.random()*1.8 + 0.6;
+  }
+  move(){
+    this.x += this.vx;
+    this.y += this.vy;
+    if(this.x < -10) this.x = w+10;
+    if(this.x > w+10) this.x = -10;
+    if(this.y < -10) this.y = h+10;
+    if(this.y > h+10) this.y = -10;
+  }
+  draw(){
+    ctx.beginPath();
+    ctx.fillStyle = 'rgba(0,255,65,0.85)';
+    ctx.shadowBlur = 8;
+    ctx.shadowColor = '#00ff41';
+    ctx.arc(this.x, this.y, this.r, 0, Math.PI*2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+}
+
+function initParticles(count = 90){
+  particles = [];
+  for(let i=0;i<count;i++) particles.push(new Particle());
+}
+initParticles(90);
+
+function animate(){
+  // subtle trail
+  ctx.fillStyle = 'rgba(0,0,0,0.12)';
+  ctx.fillRect(0,0,w,h);
+
+  // connections
+  for(let i=0;i<particles.length;i++){
+    for(let j=i+1;j<particles.length;j++){
+      const a = particles[i], b = particles[j];
+      const dx = a.x - b.x, dy = a.y - b.y;
+      const dist = Math.hypot(dx, dy);
+      if(dist < 120){
+        const alpha = (1 - dist/120) * 0.18;
+        ctx.strokeStyle = `rgba(0,255,65,${alpha})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // draw + move
+  for(const p of particles){
+    p.draw();
+    p.move();
+  }
+
+  requestAnimationFrame(animate);
+}
+animate();
+</script>
+</body>
+</html>
